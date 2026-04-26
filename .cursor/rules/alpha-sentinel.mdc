@@ -1,0 +1,35 @@
+---
+description: Alpha Sentinel 全局强制纪律 — 金渐成体系、多市场资金池、零成本持仓规范
+alwaysApply: true
+---
+
+# Alpha Sentinel 全局强制纪律 (Global Rules)
+
+## 0. 上下文加载协议
+每次响应或生成代码前，必须静默读取 `README.md`、`Conventions.md`、`Decisions.md`，以确保对业务法则、工程规范和历史决策的完整感知。
+
+## 1. 核心数学纪律 — 零成本体系（最高优先级）
+- `net_invested_capital` 必须允许为**负数**，负值代表"零成本持仓"胜利状态（金渐成体系核心）。
+- **禁止**对 `net_invested_capital` 添加任何 `>= 0` 约束，无论是数据库 `CheckConstraint`、Pydantic `Field(ge=0)` 还是业务层判断。
+- 清仓（`current_shares == 0`）时，`dynamic_cost_per_share` **必须**置为 `None`，严禁除零。
+- 所有金额计算使用 `decimal.Decimal` + `ROUND_HALF_UP`，精度 4 位（成本字段 6 位），禁止 `float`。
+
+## 2. 资金池纪律 — 三池物理隔离
+- `cash_a_share`（A股）、`cash_hk_us`（港美股）、`external_safe_box`（外部金库）三池**绝对隔离**，严禁跨池划用。
+- BUY → 扣减对应市场现金池，余额不足时抛 `TradeValidationError`。
+- SELL → 回笼资金到对应市场现金池。
+- DEPOSIT → `external_safe_box` 减少，对应市场现金池增加（不检查外部金库下限，支持初始入金）。
+- WITHDRAW → 对应市场现金池减少（需检查余额），`external_safe_box` 增加。
+
+## 3. 分层架构纪律
+- `services.py` 只抛 `TradeValidationError`，不得引入 `HTTPException`。
+- `main.py` 路由层统一捕获并转换为 HTTP 400/500。
+- ORM 使用 SQLAlchemy 2.x `Mapped`/`mapped_column` 语法，`Holding` 主键为复合键 `(ticker, market)`。
+
+## 4. 前端视觉纪律
+- 深色主题（`bg-gray-950`）不可更改。
+- `net_invested_capital < 0` 或 `dynamic_cost_per_share < 0` 时，**必须**以绿色加粗（`text-green-400 font-bold`）高亮，这是系统灵魂设计。
+- **禁止**对负数净成本使用红色（负数是胜利信号，非亏损警告）。
+
+## 5. 防失忆协议
+完成复杂功能重构或业务逻辑变更后，**必须**主动提醒用户将本次决策追加到 `Decisions.md`，格式参见该文件模板。
