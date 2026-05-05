@@ -3,31 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alpha Sentinel · V1.5 资产闭环</title>
+  <title>Alpha Sentinel · V1.10 行情纪律</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
     body { font-family: 'Inter', sans-serif; }
     .mono { font-family: 'JetBrains Mono', monospace; }
 
-    /* Zero-cost soul design */
     .zero-cost { color: #16a34a !important; font-weight: 700 !important; }
 
-    /* Cash pool cards */
     .pool-card { position: relative; overflow: hidden; }
     .pool-card::before {
       content: '';
       position: absolute; inset: 0;
       background: linear-gradient(135deg, var(--card-from) 0%, transparent 60%);
-      opacity: 0.12;
+      opacity: 0.13;
       pointer-events: none;
     }
 
-    /* Glow pulse for live indicator */
     .pulse-dot { animation: pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
-    /* Row appear animation */
     .row-enter { animation: fadeSlideIn 0.35s ease-out; }
     @keyframes fadeSlideIn {
       from { opacity:0; transform:translateY(-5px); }
@@ -36,8 +32,7 @@
 
     input:focus, select:focus { outline: none; box-shadow: 0 0 0 2px #6366f1; }
     input:disabled, select:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
+      opacity: 0.35; cursor: not-allowed;
       background: rgba(255,255,255,0.02) !important;
     }
 
@@ -56,13 +51,68 @@
     .card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
     .table-row:hover { background: rgba(255,255,255,0.04); }
 
+    /* Exchange rate row slide */
+    #row-fx { overflow: hidden; transition: max-height 0.25s ease, opacity 0.2s ease; }
+    #row-fx.fx-hidden { max-height: 0; opacity: 0; pointer-events: none; }
+    #row-fx.fx-visible { max-height: 120px; opacity: 1; }
+
     ::-webkit-scrollbar { width: 4px; height: 4px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
 
-    /* Market tag colors */
-    .tag-hkus  { background: rgba(99,102,241,0.15); color: #a5b4fc; }
-    .tag-ashare { background: rgba(239,68,68,0.15); color: #fca5a5; }
+    .tag-ashare  { background: rgba(239,68,68,0.15);   color: #fca5a5; }
+    .tag-hkstock { background: rgba(99,102,241,0.15);  color: #a5b4fc; }
+    .tag-usstock { background: rgba(16,185,129,0.15);  color: #6ee7b7; }
+
+    /* V1.8 — discipline signal styles */
+    .pnl-take-profit {
+      color: #f97316 !important;        /* orange-500 */
+      font-weight: 700 !important;
+      text-shadow: 0 0 12px rgba(249,115,22,0.25);
+    }
+    .pnl-buy-signal {
+      color: #22c55e !important;        /* green-500 */
+      font-weight: 700 !important;
+    }
+    .pnl-muted { color: #94a3b8; }       /* slate-400, the silent zone */
+
+    .badge-take-profit {
+      background: rgba(249,115,22,0.16);
+      color: #fdba74;
+      animation: pulse-soft 2.5s ease-in-out infinite;
+    }
+    .badge-buy-signal {
+      background: rgba(34,197,94,0.14);
+      color: #86efac;
+    }
+    @keyframes pulse-soft {
+      0%,100% { box-shadow: 0 0 0 0 rgba(249,115,22,0.5); }
+      50%     { box-shadow: 0 0 0 6px rgba(249,115,22,0); }
+    }
+
+    /* V1.10 — Strategic immunity badge (deep indigo, no animation) */
+    .badge-strategic {
+      background: rgba(99,102,241,0.14);
+      color: #a5b4fc;
+    }
+
+    /* Watchlist radar panel */
+    .radar-node-bar {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+    .radar-node-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+    @keyframes breath-amber {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.5; }
+    }
+    .node-triggered { animation: breath-amber 2s ease-in-out infinite; }
   </style>
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen">
@@ -73,59 +123,123 @@
       <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 font-bold text-sm">α</div>
       <div>
         <h1 class="text-sm font-semibold text-white tracking-wide">Alpha Sentinel</h1>
-        <p class="text-xs text-gray-500">V1.5 · 资产闭环系统</p>
+        <p class="text-xs text-gray-500">V1.10 · 行情纪律 · 实时止盈/买入信号</p>
       </div>
     </div>
     <div class="flex items-center gap-2 text-xs text-gray-500">
       <span class="pulse-dot w-2 h-2 rounded-full bg-emerald-400 inline-block" id="conn-dot"></span>
       <span id="conn-text">连接中…</span>
       <span class="text-gray-700 mx-1">·</span>
-      <span>每 5s 刷新</span>
+      <span>🟢 哨兵静默巡航中 · 5min</span>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
+  <main class="w-full max-w-[95%] mx-auto px-4 py-6 space-y-6">
 
-    <!-- ══ GLOBAL CASH POOL CARDS ══════════════════════════════════════════ -->
+    <!-- ══ GLOBAL LIQUID ASSET SUMMARY ═════════════════════════════════════ -->
+    <section id="summary-panel">
+      <div class="card rounded-xl px-6 py-5">
+
+        <!-- Top row: title + rate badge -->
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest">全局流动资产总览</p>
+            <p class="text-xs text-gray-700 mt-0.5">不含外部金库 · 折算为 CNY</p>
+          </div>
+          <span id="summary-rate-badge"
+            class="text-xs text-gray-600 bg-white/4 border border-white/8 rounded-full px-3 py-1 mono">
+            USD/CNY 7.25 · HKD/CNY —
+          </span>
+        </div>
+
+        <!-- Total amount -->
+        <p id="summary-total" class="mono text-3xl font-bold text-white tracking-tight mb-5">¥ —</p>
+
+        <!-- Dual-colour progress bar + 90% sentinel line -->
+        <div class="relative mb-3" style="height:18px;">
+          <!-- bar track -->
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-full overflow-hidden h-2.5 bg-white/5 flex" id="summary-bar-track">
+            <div id="bar-position" class="h-full bg-indigo-500 transition-all duration-700 rounded-l-full"></div>
+            <div id="bar-cash"     class="h-full bg-emerald-700/70 transition-all duration-700 rounded-r-full"></div>
+          </div>
+          <!-- 90% max-exposure sentinel line -->
+          <div style="position:absolute;left:90%;top:0;bottom:0;z-index:10;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;">
+            <span style="font-size:9px;line-height:1;color:#ef4444;font-family:'JetBrains Mono',monospace;white-space:nowrap;margin-bottom:2px;letter-spacing:0.02em;">MAX</span>
+            <div style="width:2px;flex:1;background:repeating-linear-gradient(to bottom,#ef4444 0px,#ef4444 4px,transparent 4px,transparent 7px);"></div>
+          </div>
+        </div>
+
+        <!-- 90% tick label row -->
+        <div class="relative mb-2" style="height:12px;">
+          <span style="position:absolute;left:90%;transform:translateX(-50%);font-size:9px;color:#ef4444;font-family:'JetBrains Mono',monospace;white-space:nowrap;letter-spacing:0.04em;">
+            90% 满弓警戒线
+          </span>
+        </div>
+
+        <!-- Labels row -->
+        <div class="flex items-start justify-between text-xs">
+          <div>
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-indigo-500 mr-1.5 align-middle"></span>
+            <span class="text-gray-400">当前暴露度（持仓）</span>
+            <span id="summary-pos-pct" class="mono font-bold text-indigo-300 ml-1.5">—%</span>
+            <div id="summary-pos-cny" class="text-gray-600 mono mt-0.5 ml-4">¥ —</div>
+          </div>
+          <div class="text-right">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-700/70 mr-1.5 align-middle"></span>
+            <span class="text-gray-400">战略预备队（现金）</span>
+            <span id="summary-cash-pct" class="mono font-bold text-emerald-400 ml-1.5">—%</span>
+            <div id="summary-cash-cny" class="text-gray-600 mono mt-0.5 mr-0">¥ —</div>
+          </div>
+        </div>
+
+        <!-- Breakdown row -->
+        <div id="summary-breakdown"
+          class="hidden mt-4 pt-3.5 border-t border-white/5 flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600">
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ══ GLOBAL CASH POOL CARDS (3 cards) ════════════════════════════════ -->
     <section>
       <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">全局资金池</p>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
-        <!-- A股 -->
+        <!-- A股 CNY -->
         <div class="pool-card card rounded-xl p-5" style="--card-from:#ef4444">
           <div class="flex items-center gap-2 mb-3">
             <span class="w-2 h-2 rounded-full bg-red-400"></span>
-            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">A 股可用现金</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">A 股现金</span>
           </div>
-          <p class="mono text-2xl font-bold text-white" id="pool-a-share">¥ —</p>
-          <p class="text-xs text-gray-600 mt-1">A股券商账户</p>
+          <p class="mono text-2xl font-bold" id="pool-cny">¥ —</p>
+          <p class="text-xs text-gray-600 mt-1">人民币 CNY · A股券商</p>
         </div>
 
-        <!-- 港美股 -->
+        <!-- 海外 USD (港股 + 美股) -->
         <div class="pool-card card rounded-xl p-5" style="--card-from:#6366f1">
           <div class="flex items-center gap-2 mb-3">
             <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
-            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">港美股可用现金</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">海外券商现金</span>
           </div>
-          <p class="mono text-2xl font-bold text-white" id="pool-hk-us">$ —</p>
-          <p class="text-xs text-gray-600 mt-1">港美股券商账户</p>
+          <p class="mono text-2xl font-bold" id="pool-usd">$ —</p>
+          <p class="text-xs text-gray-600 mt-1">美元 USD · 港股 + 美股共用 (IBKR)</p>
         </div>
 
         <!-- 外部金库 -->
         <div class="pool-card card rounded-xl p-5" style="--card-from:#f59e0b">
           <div class="flex items-center gap-2 mb-3">
             <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">外部金库 · 提现利润</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">外部金库</span>
           </div>
-          <p class="mono text-2xl font-bold text-white" id="pool-safe-box">— —</p>
-          <p class="text-xs text-gray-600 mt-1">银行账户 / 已提现利润</p>
+          <p class="mono text-2xl font-bold" id="pool-ext">— —</p>
+          <p class="text-xs text-gray-600 mt-1">提现利润 / 银行存款 (折合 CNY)</p>
         </div>
 
       </div>
     </section>
 
     <!-- ══ MAIN GRID ════════════════════════════════════════════════════════ -->
-    <div class="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-6">
 
       <!-- ── Left: Trade Console ─────────────────────────────────────────── -->
       <section>
@@ -136,29 +250,31 @@
           <!-- Action -->
           <div>
             <label class="block text-xs font-medium text-gray-400 mb-1.5">操作类型</label>
-            <select id="action" onchange="onActionChange()"
+            <select id="action" onchange="onFormChange()"
               class="w-full bg-white/5 border border-white/10 rounded-lg px-3.5 py-2.5 text-sm text-white appearance-none cursor-pointer transition-all">
-              <option value="BUY"      class="bg-gray-900">买入股票 BUY</option>
-              <option value="SELL"     class="bg-gray-900">卖出股票 SELL</option>
-              <option value="DEPOSIT"  class="bg-gray-900">入金（外部金库 → 券商）DEPOSIT</option>
-              <option value="WITHDRAW" class="bg-gray-900">出金（券商 → 外部金库）WITHDRAW</option>
+              <option value="BUY"         class="bg-gray-900">买入股票 BUY</option>
+              <option value="SELL"        class="bg-gray-900">卖出股票 SELL</option>
+              <option value="DEPOSIT"     class="bg-gray-900">入金（外部金库 → 券商）DEPOSIT</option>
+              <option value="WITHDRAW"    class="bg-gray-900">出金（券商 → 外部金库）WITHDRAW</option>
+              <option value="SET_TRIGGER" class="bg-gray-900">🎯 设定战略红线 SET TRIGGER</option>
             </select>
           </div>
 
           <!-- Market -->
           <div>
-            <label class="block text-xs font-medium text-gray-400 mb-1.5">所属市场</label>
-            <select id="market"
+            <label class="block text-xs font-medium text-gray-400 mb-1.5">所属市场 / 资金池</label>
+            <select id="market" onchange="onFormChange()"
               class="w-full bg-white/5 border border-white/10 rounded-lg px-3.5 py-2.5 text-sm text-white appearance-none cursor-pointer transition-all">
-              <option value="A_SHARE" class="bg-gray-900">🇨🇳 A股（沪深）</option>
-              <option value="HK_US"   class="bg-gray-900">🌐 港美股</option>
+              <option value="A_SHARE"  class="bg-gray-900">🇨🇳 A股（沪深）— CNY ¥</option>
+              <option value="HK_STOCK" class="bg-gray-900">🇭🇰 港股（港交所）— HKD，扣 USD 池</option>
+              <option value="US_STOCK" class="bg-gray-900">🇺🇸 美股（NYSE/NASDAQ）— USD $</option>
             </select>
           </div>
 
           <!-- Ticker -->
           <div id="field-ticker">
             <label class="block text-xs font-medium text-gray-400 mb-1.5">股票代码</label>
-            <input id="ticker" type="text" placeholder="例如 AAPL、600519"
+            <input id="ticker" type="text" placeholder="如 AAPL / 600519 / 0700"
               class="w-full bg-white/5 border border-white/10 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-600 uppercase transition-all"
               autocomplete="off" spellcheck="false" />
           </div>
@@ -166,8 +282,11 @@
           <!-- Price / Amount -->
           <div>
             <label class="block text-xs font-medium text-gray-400 mb-1.5" id="price-label">成交价格 / 股</label>
-            <input id="price" type="number" step="0.0001" min="0" placeholder="0.0000"
-              class="w-full bg-white/5 border border-white/10 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-600 mono transition-all" />
+            <div class="relative">
+              <span id="currency-prefix" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none select-none"></span>
+              <input id="price" type="number" step="0.0001" min="0" placeholder="0.0000"
+                class="w-full bg-white/5 border border-white/10 rounded-lg pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-gray-600 mono transition-all" />
+            </div>
           </div>
 
           <!-- Shares -->
@@ -175,6 +294,37 @@
             <label class="block text-xs font-medium text-gray-400 mb-1.5">股数</label>
             <input id="shares" type="number" step="1" min="1" placeholder="100"
               class="w-full bg-white/5 border border-white/10 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-600 mono transition-all" />
+          </div>
+
+          <!-- Exchange Rate (HK_STOCK only) -->
+          <div id="row-fx" class="fx-hidden">
+            <label class="block text-xs font-medium text-gray-400 mb-1.5">
+              参考汇率
+              <span class="text-gray-600 font-normal ml-1">(HKD / USD，即 1 美元兑换多少港币)</span>
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none select-none">HKD/$</span>
+              <input id="exchange-rate" type="number" step="0.01" min="0.01" value="7.80"
+                class="w-full bg-white/5 border border-amber-500/30 rounded-lg pl-14 pr-3.5 py-2.5 text-sm text-amber-200 mono transition-all" />
+            </div>
+          </div>
+
+          <!-- USD hint for HK trades -->
+          <p id="fx-hint" class="hidden text-xs text-gray-600 -mt-1">
+            买入港股将按参考汇率自动扣减海外 USD 资金池
+          </p>
+
+          <!-- Absolute buy trigger (SET_TRIGGER mode only) -->
+          <div id="field-trigger" class="hidden">
+            <label class="block text-xs font-medium text-gray-400 mb-1.5">
+              绝对买入防线
+              <span class="text-gray-600 font-normal ml-1">(跌至此价格时触发推送警报)</span>
+            </label>
+            <div class="relative">
+              <span id="trigger-prefix" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none select-none"></span>
+              <input id="trigger-price" type="number" step="0.01" min="0.01" placeholder="480.00"
+                class="w-full bg-white/5 border border-indigo-500/30 rounded-lg pl-10 pr-3.5 py-2.5 text-sm text-indigo-200 mono transition-all" />
+            </div>
           </div>
 
           <!-- Submit -->
@@ -189,13 +339,18 @@
 
         <!-- Legend -->
         <div class="mt-4 card rounded-xl p-4 space-y-2">
-          <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest">资金流转逻辑</p>
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest">资金流转说明</p>
           <div class="text-xs text-gray-500 space-y-1.5">
-            <div class="flex gap-2"><span class="text-amber-400">→</span><span>入金：外部金库 <span class="text-gray-400">扣减</span> → 券商资金池 <span class="text-gray-400">增加</span></span></div>
-            <div class="flex gap-2"><span class="text-amber-400">←</span><span>出金：券商资金池 <span class="text-gray-400">扣减</span> → 外部金库 <span class="text-gray-400">增加</span></span></div>
-            <div class="flex gap-2"><span class="text-indigo-400">↓</span><span>买入：券商资金池 → 扣减成本，持仓增加</span></div>
-            <div class="flex gap-2"><span class="text-emerald-400">↑</span><span>卖出：持仓减少，资金回笼到对应资金池</span></div>
-            <div class="flex gap-2 mt-2 pt-2 border-t border-white/5"><span class="text-emerald-400 font-bold">●</span><span><span class="text-emerald-400 font-bold">绿色负值</span> = 净投入本金为负，已进入零成本状态</span></div>
+            <div class="flex gap-2"><span class="text-red-400">A股</span><span>买卖联动 CNY 池，成本记录 CNY</span></div>
+            <div class="flex gap-2"><span class="text-indigo-400">港股</span><span>买卖联动 USD 池（÷汇率），<strong class="text-gray-400">成本记录 HKD</strong></span></div>
+            <div class="flex gap-2"><span class="text-emerald-400">美股</span><span>买卖联动 USD 池，成本记录 USD</span></div>
+            <div class="flex gap-2"><span class="text-amber-400">入出金</span><span>A股↔CNY池 / 港美股↔USD池 ↔ 外部金库</span></div>
+            <div class="flex gap-2 pt-2 border-t border-white/5">
+              <span class="text-emerald-400 font-bold">●</span>
+              <span><span class="text-emerald-400 font-bold">绿色负值</span> = 净投入本金已转负，零成本持仓达成</span>
+            </div>
+            <div class="flex gap-2"><span class="pnl-take-profit">⚡</span><span><span class="pnl-take-profit">盈亏 ≥ +30%</span> → 止盈触发（橙色脉冲）</span></div>
+            <div class="flex gap-2"><span class="pnl-buy-signal">▼</span><span><span class="pnl-buy-signal">盈亏 ≤ −10%</span> → 买入触发（绿色加粗）</span></div>
           </div>
         </div>
       </section>
@@ -212,91 +367,192 @@
             <table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-white/8 bg-white/2">
-                  <th class="text-left   text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3.5">代码</th>
-                  <th class="text-center text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">市场</th>
-                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3.5">当前股数</th>
-                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3.5">净投入本金</th>
-                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3.5">动态成本 / 股</th>
-                  <th class="text-center text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">状态</th>
+                  <th class="text-left   text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">代码</th>
+                  <th class="text-center text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 py-3.5">市场</th>
+                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">股数</th>
+                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">净投入</th>
+                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">动态成本</th>
+                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">当前市价</th>
+                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">当前市值</th>
+                  <th class="text-right  text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3.5">浮动盈亏</th>
+                  <th class="text-center text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 py-3.5">状态</th>
                 </tr>
               </thead>
               <tbody id="holdings-tbody">
-                <tr><td colspan="6" class="text-center text-gray-600 py-14">暂无持仓数据</td></tr>
+                <tr><td colspan="9" class="text-center text-gray-600 py-14">暂无持仓数据</td></tr>
               </tbody>
             </table>
           </div>
 
-          <!-- Summary bar -->
-          <div id="summary-bar" class="hidden border-t border-white/8 px-5 py-3 flex flex-wrap gap-x-8 gap-y-1 bg-white/1 text-xs text-gray-500">
-            <span>持仓品种：<span id="s-count" class="text-gray-300 font-medium"></span></span>
-            <span>A股总净投入：<span id="s-a-total" class="text-gray-300 mono font-medium"></span></span>
-            <span>港美股总净投入：<span id="s-h-total" class="text-gray-300 mono font-medium"></span></span>
-            <span>零成本持仓：<span id="s-zero" class="text-emerald-400 font-semibold"></span></span>
+          <!-- Summary bar — currencies kept separate, no cross-currency sum -->
+          <div id="summary-bar" class="hidden border-t border-white/8 px-5 py-3 bg-white/1">
+            <div class="flex flex-wrap gap-x-6 gap-y-1.5 text-xs text-gray-500">
+              <span>持仓品种：<span id="s-count" class="text-gray-300 font-medium"></span></span>
+              <span class="text-red-400/70">A股净投入：<span id="s-cny" class="text-gray-300 mono font-medium"></span></span>
+              <span class="text-indigo-400/70">港股净投入：<span id="s-hkd" class="text-gray-300 mono font-medium"></span></span>
+              <span class="text-emerald-400/70">美股净投入：<span id="s-usd" class="text-gray-300 mono font-medium"></span></span>
+              <span>零成本：<span id="s-zero" class="text-emerald-400 font-semibold"></span></span>
+            </div>
           </div>
         </div>
       </section>
 
     </div>
+
+    <!-- ══ RADAR WATCHLIST PANEL ═══════════════════════════════════════════ -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+          雷达潜伏清单
+          <span class="ml-2 text-gray-700 font-normal normal-case tracking-normal">· 10min 静默扫描</span>
+        </p>
+        <button onclick="fetchWatchlist()" class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">手动刷新</button>
+      </div>
+      <div id="watchlist-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div class="card rounded-xl p-5 text-xs text-gray-600">正在连接雷达…</div>
+      </div>
+    </section>
+
   </main>
 
   <script>
     const API = 'http://127.0.0.1:8000';
 
+    const MARKET_META = {
+      A_SHARE:  { label: 'A股',  symbol: '¥',    tag: 'tag-ashare',  name: 'A股',  depositSymbol: '¥'  },
+      HK_STOCK: { label: '港股', symbol: 'HK$',  tag: 'tag-hkstock', name: '港股', depositSymbol: '$'  },
+      US_STOCK: { label: '美股', symbol: '$',    tag: 'tag-usstock', name: '美股', depositSymbol: '$'  },
+    };
+
     // ── Formatting helpers ──────────────────────────────────────────────────
     function fmt(val, dp = 4) {
       if (val === null || val === undefined) return '—';
-      const n = parseFloat(val);
-      return n.toLocaleString('zh-CN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+      return parseFloat(val).toLocaleString('zh-CN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
     }
     function isNeg(val) { return val !== null && val !== undefined && parseFloat(val) < 0; }
-
     function fmtSigned(val, dp = 4) {
       const n = parseFloat(val);
       const abs = Math.abs(n).toLocaleString('zh-CN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
       return n < 0 ? `−${abs}` : abs;
     }
 
-    // ── Action → field toggle ───────────────────────────────────────────────
-    function onActionChange() {
-      const action = document.getElementById('action').value;
-      const isCash = action === 'DEPOSIT' || action === 'WITHDRAW';
+    // ── Form state machine ──────────────────────────────────────────────────
+    function onFormChange() {
+      const action      = document.getElementById('action').value;
+      const market      = document.getElementById('market').value;
+      const isCash      = action === 'DEPOSIT' || action === 'WITHDRAW';
+      const isTrigger   = action === 'SET_TRIGGER';
+      const isHK        = market === 'HK_STOCK';
+      const meta        = MARKET_META[market] || MARKET_META['A_SHARE'];
 
-      const tickerEl  = document.getElementById('ticker');
-      const sharesEl  = document.getElementById('shares');
-      const priceLabel = document.getElementById('price-label');
+      const tickerEl    = document.getElementById('ticker');
+      const sharesEl    = document.getElementById('shares');
+      const priceLabel  = document.getElementById('price-label');
+      const currencyPfx = document.getElementById('currency-prefix');
       const fieldTicker = document.getElementById('field-ticker');
       const fieldShares = document.getElementById('field-shares');
+      const fieldTrigger= document.getElementById('field-trigger');
+      const triggerPfx  = document.getElementById('trigger-prefix');
+      const rowFx       = document.getElementById('row-fx');
+      const fxHint      = document.getElementById('fx-hint');
+      const priceRow    = document.getElementById('price').closest('div').parentElement;
+      const submitBtn   = document.getElementById('submit-btn');
 
+      // ── SET_TRIGGER mode: show only ticker + absolute price field ──────────
+      if (isTrigger) {
+        tickerEl.disabled = false;
+        sharesEl.disabled = true;
+        fieldTicker.style.opacity = '1';
+        fieldShares.style.display = 'none';
+        priceRow.style.display    = 'none';
+        rowFx.className           = 'fx-hidden';
+        fxHint.className          = 'hidden';
+        fieldTrigger.classList.remove('hidden');
+        triggerPfx.textContent = meta.symbol;
+        submitBtn.textContent  = '🎯 设定防线';
+        return;
+      }
+
+      // Restore hidden fields when switching away from SET_TRIGGER
+      fieldShares.style.display = '';
+      priceRow.style.display    = '';
+      fieldTrigger.classList.add('hidden');
+      submitBtn.textContent = '提交操作';
+
+      // ── DEPOSIT / WITHDRAW mode ────────────────────────────────────────────
       tickerEl.disabled = isCash;
       sharesEl.disabled = isCash;
+      fieldTicker.style.opacity = isCash ? '0.35' : '1';
+      fieldShares.style.opacity = isCash ? '0.35' : '1';
+      if (isCash) { tickerEl.value = ''; sharesEl.value = ''; }
 
       if (isCash) {
-        priceLabel.textContent = '金额（元 / 美元）';
-        fieldTicker.style.opacity = '0.4';
-        fieldShares.style.opacity = '0.4';
-        tickerEl.value = '';
-        sharesEl.value = '';
+        const sym = meta.depositSymbol;
+        priceLabel.textContent  = `金额 (${sym})`;
+        currencyPfx.textContent = sym;
       } else {
-        priceLabel.textContent = '成交价格 / 股';
-        fieldTicker.style.opacity = '1';
-        fieldShares.style.opacity = '1';
+        priceLabel.textContent  = `成交价格 / 股 (${meta.symbol})`;
+        currencyPfx.textContent = meta.symbol;
       }
+
+      // Exchange rate row: only for HK_STOCK BUY/SELL
+      const showFx = isHK && !isCash;
+      rowFx.className  = showFx ? 'fx-visible' : 'fx-hidden';
+      fxHint.className = showFx ? 'text-xs text-gray-600 -mt-1' : 'hidden';
     }
 
     // ── Submit trade ────────────────────────────────────────────────────────
     async function submitTrade() {
-      const action = document.getElementById('action').value;
-      const market = document.getElementById('market').value;
-      const ticker = document.getElementById('ticker').value.trim().toUpperCase();
-      const price  = document.getElementById('price').value;
-      const shares = document.getElementById('shares').value;
-      const btn    = document.getElementById('submit-btn');
+      const action       = document.getElementById('action').value;
+      const market       = document.getElementById('market').value;
+      const ticker       = document.getElementById('ticker').value.trim().toUpperCase();
+      const price        = document.getElementById('price').value;
+      const shares       = document.getElementById('shares').value;
+      const exchangeRate = document.getElementById('exchange-rate').value;
+      const triggerPrice = document.getElementById('trigger-price').value;
+      const btn          = document.getElementById('submit-btn');
+      const isCash       = action === 'DEPOSIT' || action === 'WITHDRAW';
+      const isTrigger    = action === 'SET_TRIGGER';
+      const isHK         = market === 'HK_STOCK';
 
-      const isCash = action === 'DEPOSIT' || action === 'WITHDRAW';
+      // ── SET_TRIGGER branch ─────────────────────────────────────────────────
+      if (isTrigger) {
+        if (!ticker) { showResult('error', '请填写股票代码。'); return; }
+        if (!triggerPrice || parseFloat(triggerPrice) <= 0) {
+          showResult('error', '请填写有效的绝对买入防线价格。');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = '设定中…';
+        try {
+          const res  = await fetch(`${API}/api/set_trigger`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ ticker, market, absolute_buy_trigger: parseFloat(triggerPrice) }),
+          });
+          const data = await res.json();
+          if (!res.ok) { showResult('error', `错误 ${res.status}：${data.detail || '设定失败'}`); return; }
+          showResult('success', `🎯 ${data.message}`);
+          document.getElementById('ticker').value        = '';
+          document.getElementById('trigger-price').value = '';
+          await fetchAll();
+        } catch (err) {
+          showResult('error', `网络错误：${err.message}`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🎯 设定防线';
+        }
+        return;
+      }
 
+      // ── Normal trade branch ────────────────────────────────────────────────
       if (!price) { showResult('error', '请填写金额 / 价格。'); return; }
       if (!isCash && (!ticker || !shares)) {
         showResult('error', '买卖操作必须填写股票代码和股数。');
+        return;
+      }
+      if (isHK && !isCash && (!exchangeRate || parseFloat(exchangeRate) <= 0)) {
+        showResult('error', '港股买卖必须填写有效的参考汇率（HKD/USD）。');
         return;
       }
 
@@ -304,23 +560,34 @@
       btn.textContent = '提交中…';
 
       const body = { action, market, price: parseFloat(price) };
-      if (!isCash) { body.ticker = ticker; body.shares = parseInt(shares, 10); }
+      if (!isCash) {
+        body.ticker = ticker;
+        body.shares = parseInt(shares, 10);
+        if (isHK) body.exchange_rate = parseFloat(exchangeRate);
+      }
 
       try {
-        const res = await fetch(`${API}/api/trade`, {
-          method: 'POST',
+        const res  = await fetch(`${API}/api/trade`, {
+          method:  'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body:    JSON.stringify(body),
         });
         const data = await res.json();
 
         if (!res.ok) { showResult('error', `错误 ${res.status}：${data.detail || '操作失败'}`); return; }
 
+        const meta = MARKET_META[market] || {};
         let msg = `✓ ${data.message}`;
         if (data.holding) {
-          const h = data.holding;
+          const h   = data.holding;
           const nic = parseFloat(h.net_invested_capital);
-          msg += `<br>&nbsp;&nbsp;${h.ticker} — 净投入：<strong class="${nic < 0 ? 'text-emerald-400' : ''}">${fmtSigned(nic)}</strong>`;
+          msg += `<br>&nbsp;&nbsp;${h.ticker} &mdash; 净投入：`
+               + `<strong class="${nic < 0 ? 'text-emerald-400' : ''}">`
+               + `${meta.symbol} ${fmtSigned(nic, 2)}</strong>`;
+          if (isHK && !isCash) {
+            const usdChange = Math.abs(parseFloat(price) * parseInt(shares, 10) / parseFloat(exchangeRate));
+            msg += `<br>&nbsp;&nbsp;<span class="text-gray-500">USD 池实际扣减 $ ${usdChange.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
+          }
           if (nic < 0) msg += ' <strong class="text-emerald-300">🎉 零成本！</strong>';
         }
         showResult('success', msg);
@@ -343,26 +610,19 @@
       const res = await fetch(`${API}/api/portfolio`);
       if (!res.ok) throw new Error(`portfolio ${res.status}`);
       const s = await res.json();
-
-      const aVal = parseFloat(s.cash_a_share);
-      const hVal = parseFloat(s.cash_hk_us);
-      const eVal = parseFloat(s.external_safe_box);
-
-      document.getElementById('pool-a-share').textContent  = `¥ ${fmtSigned(aVal, 2)}`;
-      document.getElementById('pool-hk-us').textContent    = `$ ${fmtSigned(hVal, 2)}`;
-      document.getElementById('pool-safe-box').textContent = fmtSigned(eVal, 2);
-
-      // Color pools if low
-      colorPool('pool-a-share',  aVal);
-      colorPool('pool-hk-us',    hVal);
-      colorPool('pool-safe-box', eVal);
+      setPool('pool-cny', parseFloat(s.cash_cny),      '¥');
+      setPool('pool-usd', parseFloat(s.cash_usd),      '$');
+      setPool('pool-ext', parseFloat(s.cash_external), '¥');
     }
 
-    function colorPool(id, val) {
-      const el = document.getElementById(id);
-      if (val < 0)     { el.className = 'mono text-2xl font-bold text-red-400'; }
-      else if (val === 0) { el.className = 'mono text-2xl font-bold text-gray-500'; }
-      else             { el.className = 'mono text-2xl font-bold text-white'; }
+    function setPool(id, val, prefix) {
+      const el  = document.getElementById(id);
+      el.textContent = `${prefix}${prefix ? ' ' : ''}${fmtSigned(val, 2)}`;
+      el.className = val < 0
+        ? 'mono text-2xl font-bold text-red-400'
+        : val === 0
+          ? 'mono text-2xl font-bold text-gray-500'
+          : 'mono text-2xl font-bold text-white';
     }
 
     // ── Fetch holdings ──────────────────────────────────────────────────────
@@ -372,70 +632,262 @@
       renderHoldings(await res.json());
     }
 
+    // V1.8 — discipline thresholds
+    const PNL_TAKE_PROFIT = 0.30;
+    const PNL_BUY_SIGNAL  = -0.10;
+
+    function fmtPercent(ratio) {
+      if (ratio === null || ratio === undefined) return '—';
+      const n = parseFloat(ratio);
+      const pct = (n * 100).toFixed(2);
+      const signed = n > 0 ? `+${pct}` : pct;
+      return `${signed}%`;
+    }
+
+    function pnlClass(ratio, isStrategic) {
+      // Strategic assets: always muted — their gains are meant to run forever.
+      if (isStrategic) return 'pnl-muted';
+      if (ratio === null || ratio === undefined) return 'pnl-muted';
+      const n = parseFloat(ratio);
+      if (n >= PNL_TAKE_PROFIT) return 'pnl-take-profit';
+      if (n <= PNL_BUY_SIGNAL)  return 'pnl-buy-signal';
+      return 'pnl-muted';
+    }
+
+    function pnlSignalBadge(ratio, nicNeg, isStrategic) {
+      // Zero-cost holdings keep the existing 零成本 badge — don't double-stack.
+      if (nicNeg) return '';
+      if (ratio === null || ratio === undefined) return '';
+      // Strategic assets are permanently immune to take-profit signals (Constitution §2.2).
+      if (isStrategic) return '';
+      const n = parseFloat(ratio);
+      if (n >= PNL_TAKE_PROFIT)
+        return `<span class="badge-take-profit inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ml-1.5">⚡ 止盈触发</span>`;
+      if (n <= PNL_BUY_SIGNAL)
+        return `<span class="badge-buy-signal inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ml-1.5">▼ 买入触发</span>`;
+      return '';
+    }
+
     function renderHoldings(holdings) {
       const tbody = document.getElementById('holdings-tbody');
       const bar   = document.getElementById('summary-bar');
 
       if (!holdings.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-gray-600 py-14">暂无持仓数据 — 先录入一笔交易</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-gray-600 py-14">暂无持仓 — 先入金再买入</td></tr>`;
         bar.classList.add('hidden');
         return;
       }
 
       tbody.innerHTML = holdings.map(h => {
-        const nicNeg  = isNeg(h.net_invested_capital);
-        const dcNeg   = isNeg(h.dynamic_cost_per_share);
-        const mktTag  = h.market === 'HK_US'
-          ? `<span class="tag-hkus  text-xs font-semibold px-2 py-0.5 rounded-full">港美</span>`
-          : `<span class="tag-ashare text-xs font-semibold px-2 py-0.5 rounded-full">A股</span>`;
+        const meta   = MARKET_META[h.market] || { symbol: '', tag: 'tag-ashare', name: h.market };
+        const nicNeg = isNeg(h.net_invested_capital);
+        const dcNeg  = isNeg(h.dynamic_cost_per_share);
+        const mktTag = `<span class="${meta.tag} text-xs font-semibold px-2 py-0.5 rounded-full">${meta.name}</span>`;
 
         const nicHtml = nicNeg
-          ? `<span class="zero-cost">${fmtSigned(h.net_invested_capital)}</span>`
-          : `<span class="text-gray-200">${fmt(h.net_invested_capital)}</span>`;
+          ? `<span class="zero-cost">${meta.symbol} ${fmtSigned(h.net_invested_capital)}</span>`
+          : `<span class="text-gray-200">${meta.symbol} ${fmt(h.net_invested_capital)}</span>`;
 
         const dcHtml = h.dynamic_cost_per_share === null
           ? `<span class="text-gray-600">—</span>`
           : dcNeg
-            ? `<span class="zero-cost">${fmtSigned(h.dynamic_cost_per_share, 4)}</span>`
-            : `<span class="text-gray-200">${fmt(h.dynamic_cost_per_share, 4)}</span>`;
+            ? `<span class="zero-cost">${meta.symbol} ${fmtSigned(h.dynamic_cost_per_share, 4)}</span>`
+            : `<span class="text-gray-200">${meta.symbol} ${fmt(h.dynamic_cost_per_share, 4)}</span>`;
 
-        const badge = nicNeg
-          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>零成本</span>`
-          : h.current_shares === 0
-            ? `<span class="px-2 py-0.5 rounded-full text-xs bg-gray-700/50 text-gray-500">清仓</span>`
-            : `<span class="px-2 py-0.5 rounded-full text-xs bg-indigo-500/10 text-indigo-400">持仓中</span>`;
+        // V1.8 — live quote columns
+        const priceHtml = h.current_price === null || h.current_price === undefined
+          ? `<span class="text-gray-700">—</span>`
+          : `<span class="text-gray-200">${meta.symbol} ${fmt(h.current_price, 4)}</span>`;
+
+        const valueHtml = h.current_value === null || h.current_value === undefined
+          ? `<span class="text-gray-700">—</span>`
+          : `<span class="text-gray-100 font-medium">${meta.symbol} ${fmt(h.current_value, 2)}</span>`;
+
+        const isStrategic = !!h.is_strategic;
+        const pnlHtml = `<span class="${pnlClass(h.pnl_ratio, isStrategic)} mono">${fmtPercent(h.pnl_ratio)}</span>`;
+        const signal  = pnlSignalBadge(h.pnl_ratio, nicNeg, isStrategic);
+
+        // Status: strategic badge takes precedence; shows instead of 零成本 for strategic assets.
+        const status = isStrategic
+          ? `<span class="badge-strategic inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-indigo-400 inline-block"></span>战略免疫</span>`
+          : nicNeg
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>零成本</span>`
+            : h.current_shares === 0
+              ? `<span class="px-2 py-0.5 rounded-full text-xs bg-gray-700/50 text-gray-500">清仓</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-xs bg-indigo-500/10 text-indigo-400">持仓中</span>`;
+
+        const nameHtml = h.name
+          ? `<div class="text-xs text-gray-600 font-normal mt-0.5 truncate max-w-[9rem]">${h.name}</div>`
+          : '';
+
+        const triggerHtml = h.absolute_buy_trigger !== null && h.absolute_buy_trigger !== undefined
+          ? `<div class="text-xs text-indigo-500/70 font-mono mt-0.5">🎯 ${fmt(h.absolute_buy_trigger, 2)}</div>`
+          : '';
 
         return `
           <tr class="table-row border-b border-white/5 row-enter">
-            <td class="px-5 py-4 mono text-sm font-semibold text-indigo-300">${h.ticker}</td>
-            <td class="px-4 py-4 text-center">${mktTag}</td>
-            <td class="px-5 py-4 text-right mono text-gray-200">${h.current_shares.toLocaleString('zh-CN')}</td>
-            <td class="px-5 py-4 text-right mono">${nicHtml}</td>
-            <td class="px-5 py-4 text-right mono">${dcHtml}</td>
-            <td class="px-4 py-4 text-center">${badge}</td>
+            <td class="px-5 py-3.5">
+              <div class="mono text-sm font-semibold text-indigo-300">${h.ticker}</div>
+              ${nameHtml}
+              ${triggerHtml}
+            </td>
+            <td class="px-3 py-3.5 text-center">${mktTag}</td>
+            <td class="px-5 py-3.5 text-right mono text-gray-200">${h.current_shares.toLocaleString('zh-CN')}</td>
+            <td class="px-5 py-3.5 text-right mono">${nicHtml}</td>
+            <td class="px-5 py-3.5 text-right mono">${dcHtml}</td>
+            <td class="px-6 py-3.5 text-right mono">${priceHtml}</td>
+            <td class="px-6 py-3.5 text-right mono">${valueHtml}</td>
+            <td class="px-6 py-3.5 text-right mono whitespace-nowrap">${pnlHtml}${signal}</td>
+            <td class="px-4 py-3.5 text-center">${status}</td>
           </tr>`;
       }).join('');
 
-      // Summary bar
-      const aTotal = holdings.filter(h => h.market === 'A_SHARE').reduce((s, h) => s + parseFloat(h.net_invested_capital), 0);
-      const hTotal = holdings.filter(h => h.market === 'HK_US').reduce((s, h)  => s + parseFloat(h.net_invested_capital), 0);
-      const zeroCnt = holdings.filter(h => parseFloat(h.net_invested_capital) < 0).length;
+      // Summary: keep currencies strictly separate
+      const sumBy = mkt => holdings
+        .filter(h => h.market === mkt)
+        .reduce((s, h) => s + parseFloat(h.net_invested_capital), 0);
 
-      document.getElementById('s-count').textContent   = holdings.length;
-      document.getElementById('s-a-total').textContent = `¥ ${fmtSigned(aTotal, 2)}`;
-      document.getElementById('s-h-total').textContent = `$ ${fmtSigned(hTotal, 2)}`;
-      document.getElementById('s-zero').textContent    = `${zeroCnt} 只`;
+      document.getElementById('s-count').textContent = holdings.length;
+      document.getElementById('s-cny').textContent   = `¥ ${fmtSigned(sumBy('A_SHARE'), 2)}`;
+      document.getElementById('s-hkd').textContent   = `HK$ ${fmtSigned(sumBy('HK_STOCK'), 2)}`;
+      document.getElementById('s-usd').textContent   = `$ ${fmtSigned(sumBy('US_STOCK'), 2)}`;
+      document.getElementById('s-zero').textContent  = `${holdings.filter(h => parseFloat(h.net_invested_capital) < 0).length} 只`;
       bar.classList.remove('hidden');
+    }
+
+    // ── Radar watchlist ──────────────────────────────────────────────────────
+    async function fetchWatchlist() {
+      try {
+        const res  = await fetch(`${API}/api/watchlist`);
+        if (!res.ok) return;
+        const data = await res.json();
+        renderWatchlist(data.entries || []);
+      } catch { /* silent — watchlist is non-critical */ }
+    }
+
+    function renderWatchlist(entries) {
+      const grid = document.getElementById('watchlist-grid');
+      if (!entries.length) {
+        grid.innerHTML = `<div class="card rounded-xl p-5 text-xs text-gray-600">WATCHLIST 为空，请在 app/watchlist.py 添加标的。</div>`;
+        return;
+      }
+
+      grid.innerHTML = entries.map(e => {
+        const price    = e.current_price != null ? parseFloat(e.current_price) : null;
+        const priceStr = price != null ? `$ ${price.toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2})}` : '—';
+        const mktLabel = { US_STOCK: '美股', HK_STOCK: '港股', A_SHARE: 'A股' }[e.market] || e.market;
+        const mktColor = { US_STOCK: 'text-emerald-400', HK_STOCK: 'text-indigo-400', A_SHARE: 'text-red-400' }[e.market] || 'text-gray-400';
+
+        const nodesHtml = e.nodes.map(n => {
+          const nodePrice = parseFloat(n.price);
+          if (n.is_triggered) {
+            // Triggered — amber breathing highlight
+            return `
+              <div class="node-triggered rounded-lg px-3 py-2 bg-amber-500/10 border border-amber-500/20">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-amber-400 font-semibold text-xs">⚡ 已触发</span>
+                  <span class="mono text-amber-300 text-xs font-bold">${nodePrice.toLocaleString('zh-CN',{minimumFractionDigits:2})}</span>
+                </div>
+                <div class="text-amber-600 text-xs truncate">${n.label}</div>
+                <div class="text-amber-700 text-xs mt-0.5">建议仓位 ${n.percent}%</div>
+              </div>`;
+          }
+
+          // Untriggered — show gap bar
+          const gap     = n.gap_pct != null ? parseFloat(n.gap_pct) : null;
+          const gapStr  = gap != null ? (gap >= 0 ? `距防线 +${gap.toFixed(1)}%` : `已低于防线 ${gap.toFixed(1)}%`) : '—';
+          // Bar fill: 0%=at node (red), 20%=close (yellow), >20%=safe (slate)
+          const fillPct  = gap != null ? Math.min(Math.max(gap, 0), 30) / 30 * 100 : 0;
+          const fillColor = gap == null ? 'bg-gray-600'
+                          : gap < 3    ? 'bg-red-500'
+                          : gap < 10   ? 'bg-amber-500'
+                          :              'bg-slate-500';
+          const gapColor  = gap == null ? 'text-gray-600'
+                          : gap < 3    ? 'text-red-400'
+                          : gap < 10   ? 'text-amber-400'
+                          :              'text-gray-500';
+
+          return `
+            <div class="rounded-lg px-3 py-2 bg-white/2 border border-white/5">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-gray-400 text-xs truncate max-w-[60%]">${n.label}</span>
+                <span class="mono text-gray-300 text-xs font-semibold">${nodePrice.toLocaleString('zh-CN',{minimumFractionDigits:2})}</span>
+              </div>
+              <div class="radar-node-bar mb-1.5">
+                <div class="radar-node-bar-fill ${fillColor}" style="width:${fillPct.toFixed(1)}%"></div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="${gapColor} text-xs">${gapStr}</span>
+                <span class="text-gray-600 text-xs">仓位 ${n.percent}%</span>
+              </div>
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="card rounded-xl p-4 space-y-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="mono text-sm font-bold text-white">${e.ticker}</span>
+                  <span class="${mktColor} text-xs">${mktLabel}</span>
+                </div>
+                <div class="text-xs text-gray-500 mt-0.5">${e.name}</div>
+              </div>
+              <div class="text-right">
+                <div class="mono text-sm font-semibold text-gray-200">${priceStr}</div>
+                <div class="text-xs text-gray-600 mt-0.5">现价</div>
+              </div>
+            </div>
+            <div class="space-y-2">${nodesHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Portfolio summary ────────────────────────────────────────────────────
+    async function fetchSummary() {
+      try {
+        const res = await fetch(`${API}/api/portfolio/summary`);
+        if (!res.ok) return;
+        const s = await res.json();
+        renderSummary(s);
+      } catch { /* non-critical */ }
+    }
+
+    function renderSummary(s) {
+      const fmtCNY = v => `¥ ${parseFloat(v).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+      const fmtPct = v => `${(parseFloat(v) * 100).toFixed(1)}%`;
+
+      document.getElementById('summary-total').textContent     = fmtCNY(s.total_cny);
+      document.getElementById('summary-pos-pct').textContent   = fmtPct(s.position_ratio);
+      document.getElementById('summary-cash-pct').textContent  = fmtPct(s.cash_ratio);
+      document.getElementById('summary-pos-cny').textContent   = fmtCNY(s.holdings_total_cny);
+      document.getElementById('summary-cash-cny').textContent  = fmtCNY(s.cash_total_cny);
+
+      const posPct  = Math.max(0, Math.min(100, parseFloat(s.position_ratio) * 100));
+      const cashPct = Math.max(0, Math.min(100, parseFloat(s.cash_ratio) * 100));
+      document.getElementById('bar-position').style.width = `${posPct.toFixed(2)}%`;
+      document.getElementById('bar-cash').style.width     = `${cashPct.toFixed(2)}%`;
+
+      document.getElementById('summary-rate-badge').textContent =
+        `USD/CNY ${parseFloat(s.usd_cny_rate).toFixed(2)} · HKD/CNY ${parseFloat(s.hkd_cny_rate).toFixed(4)}`;
+
+      // Breakdown by market
+      const bd = document.getElementById('summary-breakdown');
+      const parts = [];
+      if (parseFloat(s.holdings_ashare_cny)  > 0) parts.push(`<span class="text-red-400/60">A股持仓</span> <span class="mono">${fmtCNY(s.holdings_ashare_cny)}</span>`);
+      if (parseFloat(s.holdings_hkstock_cny) > 0) parts.push(`<span class="text-indigo-400/60">港股持仓</span> <span class="mono">${fmtCNY(s.holdings_hkstock_cny)}</span>`);
+      if (parseFloat(s.holdings_usstock_cny) > 0) parts.push(`<span class="text-emerald-400/60">美股持仓</span> <span class="mono">${fmtCNY(s.holdings_usstock_cny)}</span>`);
+      if (s.holdings_no_price > 0) parts.push(`<span class="text-gray-700">${s.holdings_no_price} 只暂无市价（未计入）</span>`);
+      if (parts.length) { bd.innerHTML = parts.join('<span class="text-gray-800 mx-2">|</span>'); bd.classList.remove('hidden'); }
+      else { bd.classList.add('hidden'); }
     }
 
     // ── Combined refresh ────────────────────────────────────────────────────
     async function fetchAll() {
       try {
-        await Promise.all([fetchPortfolio(), fetchHoldings()]);
+        await Promise.all([fetchPortfolio(), fetchHoldings(), fetchSummary()]);
         setConn(true);
-      } catch {
-        setConn(false);
-      }
+      } catch { setConn(false); }
     }
 
     function setConn(ok) {
@@ -454,22 +906,20 @@
       box.innerHTML = html;
     }
 
-    // ── Auto uppercase ticker ───────────────────────────────────────────────
     document.getElementById('ticker').addEventListener('input', function () {
       const p = this.selectionStart;
       this.value = this.value.toUpperCase();
       this.setSelectionRange(p, p);
     });
-
-    // ── Enter key submit ────────────────────────────────────────────────────
     document.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && ['ticker','price','shares'].includes(e.target.id)) submitTrade();
+      if (e.key === 'Enter' && ['ticker','price','shares','exchange-rate'].includes(e.target.id)) submitTrade();
     });
 
-    // ── Bootstrap ──────────────────────────────────────────────────────────
-    onActionChange();
+    onFormChange();
     fetchAll();
-    setInterval(fetchAll, 5000);
+    fetchWatchlist();
+    setInterval(fetchAll, 300000);
+    setInterval(fetchWatchlist, 600000);  // radar refreshes every 10min
   </script>
 </body>
 </html>
